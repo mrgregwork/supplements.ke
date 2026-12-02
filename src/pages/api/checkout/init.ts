@@ -153,6 +153,15 @@ export const POST: APIRoute = async ({ request }) => {
       return new Response(JSON.stringify({ error: "Cart is empty" }), { status: 400, headers: { "Content-Type": "application/json" } });
     }
 
+    // Re-check stock here too, not just at add-to-cart -- an item can sit
+    // in a cart for days and genuinely sell out in the meantime.
+    const outOfStockItems = cartItems.filter((item) => !item.product.inStock);
+    if (outOfStockItems.length > 0) {
+      return new Response(JSON.stringify({
+        error: `${outOfStockItems.map((i) => i.product.name).join(", ")} ${outOfStockItems.length === 1 ? "is" : "are"} no longer in stock. Please remove ${outOfStockItems.length === 1 ? "it" : "them"} from your cart to continue.`,
+      }), { status: 400, headers: { "Content-Type": "application/json" } });
+    }
+
     const subtotal = cartItems.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
     const tax = 0;
     const shipping = DELIVERY_FEE_KES;

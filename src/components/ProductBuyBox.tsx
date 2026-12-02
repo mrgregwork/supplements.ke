@@ -24,6 +24,10 @@ interface Props {
   currency?: string;
   /** Override default discounts per product: e.g. [0, 15, 25] for 1/2/3 bottles */
   discounts?: [number, number, number];
+  // Defaults to true only so a caller that genuinely forgets to pass it
+  // doesn't accidentally block every sale -- every real call site passes
+  // the product's actual stock status explicitly.
+  inStock?: boolean;
 }
 
 function fmt(n: number, cur = 'KES') {
@@ -32,7 +36,7 @@ function fmt(n: number, cur = 'KES') {
 
 export default function ProductBuyBox({
   productId, productName, price, originalPrice, currency = 'KES',
-  discounts,
+  discounts, inStock = true,
 }: Props) {
   const TIERS_EFFECTIVE = [
     { qty: 1, label: '1 Bottle',  discount: discounts?.[0] ?? 0,  badge: null,           badgeClass: '' },
@@ -108,7 +112,9 @@ export default function ProductBuyBox({
           <span className="text-xs text-muted-foreground">per bottle · price increases with demand</span>
         </div>
 
-        {/* 2 ── Bundle selector */}
+        {/* 2 ── Bundle selector -- no point offering a quantity/bundle
+            discount on something that can't be bought at all. */}
+        {inStock && (
         <div className="space-y-2">
           <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Select your supply</p>
           {TIERS_EFFECTIVE.map(t => {
@@ -182,9 +188,10 @@ export default function ProductBuyBox({
             );
           })}
         </div>
+        )}
 
         {/* 3 ── Savings strip */}
-        {saving > 0 && (
+        {inStock && saving > 0 && (
           <div className="rounded-lg bg-gradient-to-r from-green-600 to-emerald-700 px-4 py-2.5 flex items-center justify-between text-sm shadow-sm">
             <span className="text-white font-semibold">
               🎉 You save <strong>{fmt(saving, currency)}</strong> on this order
@@ -193,54 +200,74 @@ export default function ProductBuyBox({
           </div>
         )}
 
-        {/* 4 ── Stock / urgency signal */}
-        <div className="flex items-center gap-4 text-xs">
-          <span className="flex items-center gap-1.5 font-medium text-green-700">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"/>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"/>
+        {/* 4 ── Stock / urgency signal -- reflects the product's real
+            inStock flag, not a hardcoded claim. */}
+        {inStock ? (
+          <div className="flex items-center gap-4 text-xs">
+            <span className="flex items-center gap-1.5 font-medium text-green-700">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"/>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"/>
+              </span>
+              In Stock
             </span>
-            In Stock
-          </span>
-          <span className="text-muted-foreground">Ships in 1–2 business days · Nairobi same-day available</span>
-        </div>
+            <span className="text-muted-foreground">Ships in 1–2 business days · Nairobi same-day available</span>
+          </div>
+        ) : (
+          <div className="flex items-center gap-1.5 text-xs font-medium text-red-600">
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"/>
+            Out of Stock
+          </div>
+        )}
 
-        {/* 5 ── CTA */}
+        {/* 5 ── CTA -- replaced with a disabled "Out of Stock" state rather
+            than rendered at all when unavailable. */}
         {addError && <p className="text-center text-xs text-destructive -mt-1">{addError}</p>}
-        <div className="flex gap-2">
+        {inStock ? (
+          <>
+            <div className="flex gap-2">
+              <button
+                onClick={handleAddToCart}
+                disabled={addingToCart || adding}
+                className="flex-1 py-4 bg-card border-2 border-foreground/20 text-foreground hover:bg-muted font-bold rounded-xl text-sm sm:text-base flex items-center justify-center gap-2 transition-all duration-200 active:scale-[0.98] disabled:opacity-50"
+              >
+                {addedToCart ? (
+                  <>
+                    <svg className="h-5 w-5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M20 6 9 17l-5-5"/></svg>
+                    Added
+                  </>
+                ) : addingToCart ? (
+                  'Adding...'
+                ) : (
+                  'Add to Cart'
+                )}
+              </button>
+              <button
+                onClick={handleBuyNow}
+                disabled={adding || addingToCart}
+                className="btn-cta flex-1 py-4 text-white font-extrabold rounded-xl text-sm sm:text-base flex items-center justify-center gap-2 transition-all duration-200 active:scale-[0.98] disabled:opacity-50"
+              >
+                {adding ? (
+                  <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10"/></svg>
+                ) : (
+                  <svg className="h-5 w-5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                    <circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/>
+                    <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>
+                  </svg>
+                )}
+                {adding ? 'Adding...' : `Buy Now — ${fmt(subtotal, currency)}`}
+              </button>
+            </div>
+            <p className="text-center text-xs text-muted-foreground -mt-1">Pay securely by M-Pesa or Card at checkout</p>
+          </>
+        ) : (
           <button
-            onClick={handleAddToCart}
-            disabled={addingToCart || adding}
-            className="flex-1 py-4 bg-card border-2 border-foreground/20 text-foreground hover:bg-muted font-bold rounded-xl text-sm sm:text-base flex items-center justify-center gap-2 transition-all duration-200 active:scale-[0.98] disabled:opacity-50"
+            disabled
+            className="w-full py-4 bg-muted text-muted-foreground font-bold rounded-xl text-sm sm:text-base cursor-not-allowed"
           >
-            {addedToCart ? (
-              <>
-                <svg className="h-5 w-5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M20 6 9 17l-5-5"/></svg>
-                Added
-              </>
-            ) : addingToCart ? (
-              'Adding...'
-            ) : (
-              'Add to Cart'
-            )}
+            Out of Stock
           </button>
-          <button
-            onClick={handleBuyNow}
-            disabled={adding || addingToCart}
-            className="btn-cta flex-1 py-4 text-white font-extrabold rounded-xl text-sm sm:text-base flex items-center justify-center gap-2 transition-all duration-200 active:scale-[0.98] disabled:opacity-50"
-          >
-            {adding ? (
-              <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10"/></svg>
-            ) : (
-              <svg className="h-5 w-5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/>
-                <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>
-              </svg>
-            )}
-            {adding ? 'Adding...' : `Buy Now — ${fmt(subtotal, currency)}`}
-          </button>
-        </div>
-        <p className="text-center text-xs text-muted-foreground -mt-1">Pay securely by M-Pesa or Card at checkout</p>
+        )}
 
         {/* 6 ── Trust badges */}
         <div className="grid grid-cols-3 gap-2 text-center">

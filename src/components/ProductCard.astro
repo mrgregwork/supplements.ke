@@ -19,10 +19,13 @@ interface Props {
     featured?: boolean;
     ratingValue?: number;
     reviewCount?: number;
+    inStock?: boolean;
   };
 }
 
 const { product } = Astro.props;
+// Defaults to purchasable only when genuinely unset -- an explicit `false` always wins.
+const inStock = product.inStock !== false;
 const productUrl = generateProductUrl(product.categorySlug, product.subcategorySlug, product.slug);
 const productAltText = getProductImageAlt(product.name, 0, product.images.length, product.brand);
 
@@ -120,11 +123,21 @@ const displayName = (_brandLower && _nameLower.startsWith(_brandLower))
 
   <!-- Add to Cart Button -->
   <div class="px-4 pb-4">
-    <button 
-      class="w-full py-3 min-h-[48px] bg-primary text-primary-foreground text-sm font-medium rounded-md hover:bg-primary/90 transition-colors active:scale-[0.98]"
-      data-testid={`button-add-cart-${product.slug}`}
-    >
-      Add to cart
-    </button>
+    {inStock ? (
+      <button
+        class="w-full py-3 min-h-[48px] bg-primary text-primary-foreground text-sm font-medium rounded-md hover:bg-primary/90 transition-colors active:scale-[0.98]"
+        data-testid={`button-add-cart-${product.slug}`}
+      >
+        Add to cart
+      </button>
+    ) : (
+      <button
+        disabled
+        class="w-full py-3 min-h-[48px] bg-muted text-muted-foreground text-sm font-medium rounded-md cursor-not-allowed"
+        data-testid={`button-add-cart-${product.slug}`}
+      >
+        Out of Stock
+      </button>
+    )}
   </div>
 </article>

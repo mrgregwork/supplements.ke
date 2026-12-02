@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { getCartItems, addToCart, generateCartSessionId, getCartSessionId } from "@lib/cart";
+import { getCartItems, addToCart, generateCartSessionId, getCartSessionId, getProductBySlugOrId } from "@lib/cart";
 
 export const GET: APIRoute = async ({ request, cookies }) => {
   try {
@@ -40,7 +40,27 @@ export const POST: APIRoute = async ({ request, cookies }) => {
         { status: 400, headers: { "Content-Type": "application/json" } }
       );
     }
-    
+
+    // Server-side stock gate -- the storefront UI already hides Add to
+    // Cart for an out-of-stock product, but that's just the honest path;
+    // never trust the client alone for something that leads to a real
+    // charge. Resolved by slug-or-id, not a raw id lookup -- addToCart()
+    // below already accepts either (ProductCard.astro sends the product's
+    // slug, not its real id).
+    const product = await getProductBySlugOrId(productId);
+    if (!product) {
+      return new Response(
+        JSON.stringify({ error: "Product not found" }),
+        { status: 404, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (!product.inStock) {
+      return new Response(
+        JSON.stringify({ error: "This product is currently out of stock" }),
+        { status: 400, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
     // Get or create cart session
     let sessionId = getCartSessionId(request);
     

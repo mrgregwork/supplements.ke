@@ -13,6 +13,7 @@ interface Product {
   images: string[];
   brand: string;
   attributes: { name: string; value: string; slug: string }[];
+  inStock?: boolean;
 }
 
 interface Props {

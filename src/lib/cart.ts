@@ -28,6 +28,7 @@ export async function getCartItems(sessionId: string) {
         images: products.images,
         categorySlug: products.categorySlug,
         subcategorySlug: products.subcategorySlug,
+        inStock: products.inStock,
       },
     })
     .from(cartItems)
