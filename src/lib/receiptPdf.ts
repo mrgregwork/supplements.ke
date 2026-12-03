@@ -139,8 +139,12 @@ export function buildOrderReceiptPdf(
     doc.font("Helvetica").fontSize(9).fillColor("#444");
     doc.text(order.email);
     if (order.phone) doc.text(order.phone);
+
     if (order.shippingAddress) {
       const a = order.shippingAddress;
+      doc.moveDown(0.6);
+      doc.font("Helvetica-Bold").fontSize(9).fillColor("#000").text("Shipping Address");
+      doc.font("Helvetica").fontSize(9).fillColor("#444");
       doc.text(`${a.firstName} ${a.lastName}`);
       doc.text(a.address1);
       if (a.address2) doc.text(a.address2);

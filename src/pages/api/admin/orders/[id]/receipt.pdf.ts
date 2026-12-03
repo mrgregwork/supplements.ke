@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+import sharp from "sharp";
 import { getAdminSessionToken, verifyAdminSession, getOrderWithItems } from "@lib/admin";
 import { getSiteSettings } from "@lib/settings";
 import { buildPlainOrderReceiptPdf } from "@lib/receiptPdf";
@@ -44,7 +45,14 @@ export const GET: APIRoute = async ({ params, request }) => {
   try {
     const origin = new URL(request.url).origin;
     const logoRes = await fetch(`${origin}${siteSettings.logoUrl || "/images/logo.png"}`);
-    if (logoRes.ok) logo = Buffer.from(await logoRes.arrayBuffer());
+    if (logoRes.ok) {
+      const rawLogo = Buffer.from(await logoRes.arrayBuffer());
+      // pdfkit's doc.image() only decodes JPEG/PNG. An admin-uploaded logo is
+      // always re-encoded to webp by mediaStorage.ts, which pdfkit can't read
+      // -- normalise to PNG here regardless of the source format so the logo
+      // renders whether it came from an upload or the static fallback.
+      logo = await sharp(rawLogo).png().toBuffer();
+    }
   } catch {
     // Logo is cosmetic -- never fail the PDF over it.
   }
