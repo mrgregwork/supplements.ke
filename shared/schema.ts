@@ -413,6 +413,10 @@ export const orders = pgTable("orders", {
   gatewayTransactionId: text("gateway_transaction_id"),
   mpesaReceiptNumber: text("mpesa_receipt_number"),
   cardReference: text("card_reference"),
+  // Opaque random token gating the public, no-login /receipt/[id] page and
+  // its PDF route -- see src/lib/receiptAccess.ts. Lazily created the first
+  // time an admin opens the Send Receipt panel, not at checkout.
+  receiptToken: text("receipt_token"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

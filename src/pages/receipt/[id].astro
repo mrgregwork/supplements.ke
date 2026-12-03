@@ -1,0 +1,123 @@
+---
+import '@/styles/global.css';
+import { getOrderWithItems } from "@lib/admin";
+import { verifyReceiptToken } from "@lib/receiptAccess";
+import { getSiteSettings } from "@lib/settings";
+
+// Public, unauthenticated receipt view -- what a WhatsApp-shared or emailed
+// receipt link opens. Gated entirely by the `t` token (see
+// src/lib/receiptAccess.ts), never by a login. Deliberately plain: order
+// number/date, items, totals, a Download button -- the same customer-safe
+// shape as buildPlainOrderReceiptPdf, never the admin-only status/payment
+// reference/customer-address detail the full order page shows. Ported from
+// cosmetics.ke's src/pages/receipt/[id].astro.
+const { id } = Astro.params;
+const token = Astro.url.searchParams.get("t");
+
+const valid = id ? await verifyReceiptToken(id, token) : false;
+const order = valid && id ? await getOrderWithItems(id) : null;
+
+if (!order) {
+  Astro.response.status = 404;
+}
+
+const siteSettings = await getSiteSettings();
+
+function money(currency: string, amount: number): string {
+  return `${currency} ${amount.toLocaleString()}`;
+}
+
+const dateLabel = order
+  ? new Date(order.createdAt).toLocaleDateString("en-GB", { year: "numeric", month: "long", day: "numeric" })
+  : "";
+---
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>{order ? `Receipt — ${order.orderNumber}` : "Receipt"} | {siteSettings.siteName}</title>
+</head>
+<body class="bg-muted/30 min-h-screen">
+  <main class="max-w-md mx-auto px-4 py-10">
+    {order ? (
+      <div class="bg-card border rounded-lg p-6">
+        <div class="text-center mb-6">
+          <img src={siteSettings.logoUrl || "/images/logo.png"} alt={siteSettings.siteName} class="h-10 mx-auto mb-3 object-contain" />
+          <p class="text-sm text-muted-foreground">Receipt</p>
+        </div>
+
+        <div class="mb-5">
+          <p class="font-semibold">Order #{order.orderNumber}</p>
+          <p class="text-sm text-muted-foreground">{dateLabel}</p>
+          {order.paymentMethod && (
+            <p class="text-sm text-muted-foreground">
+              Payment: {order.paymentMethod === "mpesa" ? "M-Pesa" : order.paymentMethod === "card" ? "Card" : order.paymentMethod}
+            </p>
+          )}
+          {order.paymentMethod === "mpesa" && order.mpesaReceiptNumber && (
+            <p class="text-sm text-muted-foreground">M-Pesa code: {order.mpesaReceiptNumber}</p>
+          )}
+          {order.paymentMethod === "card" && order.cardReference && (
+            <p class="text-sm text-muted-foreground">Card reference: {order.cardReference}</p>
+          )}
+        </div>
+
+        <table class="w-full text-sm mb-4">
+          <thead>
+            <tr class="text-left text-muted-foreground border-b">
+              <th class="font-medium py-1">Item</th>
+              <th class="font-medium py-1 text-right">Qty</th>
+              <th class="font-medium py-1 text-right">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {order.items.map((item) => (
+              <tr class="border-b border-muted">
+                <td class="py-2 pr-2">{item.productName}</td>
+                <td class="py-2 text-right">{item.quantity}</td>
+                <td class="py-2 text-right font-medium">{money(order.currency, item.totalPrice)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <div class="flex justify-between text-sm mb-1">
+          <span class="text-muted-foreground">Subtotal</span>
+          <span>{money(order.currency, order.subtotal)}</span>
+        </div>
+        <div class="flex justify-between text-sm mb-1">
+          <span class="text-muted-foreground">Delivery</span>
+          <span>{money(order.currency, order.shipping)}</span>
+        </div>
+        {order.tax > 0 && (
+          <div class="flex justify-between text-sm mb-1">
+            <span class="text-muted-foreground">Tax</span>
+            <span>{money(order.currency, order.tax)}</span>
+          </div>
+        )}
+        <div class="flex justify-between font-bold mt-2 pt-2 border-t">
+          <span>Total</span>
+          <span>{money(order.currency, order.total)}</span>
+        </div>
+
+        <a
+          href={`/api/receipt/${order.id}/receipt.pdf?t=${token}`}
+          class="mt-6 block text-center bg-primary text-primary-foreground py-2.5 rounded-lg text-sm font-medium hover:opacity-90 transition"
+        >
+          Download PDF
+        </a>
+
+        <p class="mt-5 text-center text-xs text-muted-foreground">Thank you for shopping with {siteSettings.siteName}.</p>
+      </div>
+    ) : (
+      <div class="bg-card border rounded-lg p-8 text-center">
+        <h1 class="font-semibold mb-1">Receipt not found</h1>
+        <p class="text-sm text-muted-foreground">This link is invalid or has expired.</p>
+      </div>
+    )}
+  </main>
+</body>
+</html>

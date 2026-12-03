@@ -174,6 +174,18 @@ export async function updateOrderStatus(orderId: string, status: string) {
   return order;
 }
 
+// Saves a corrected email address on the order (e.g. a mistyped checkout
+// email), from the admin order page's "Send Receipt" panel -- see
+// send-receipt.ts.
+export async function updateOrderEmail(orderId: string, email: string) {
+  const [order] = await db
+    .update(orders)
+    .set({ email, updatedAt: new Date() })
+    .where(eq(orders.id, orderId))
+    .returning();
+  return order;
+}
+
 export async function getAllProducts() {
   return db.select().from(products).orderBy(desc(products.createdAt));
 }

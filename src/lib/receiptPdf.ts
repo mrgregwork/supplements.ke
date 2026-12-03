@@ -109,11 +109,16 @@ export function buildOrderReceiptPdf(
       doc.x = doc.page.margins.left;
     }
 
+    let logoRendered = false;
     if (logo) {
       try {
         const logoWidth = 56;
-        doc.image(logo, (doc.page.width - logoWidth) / 2, doc.y, { width: logoWidth });
-        doc.moveDown(3.5);
+        const startY = doc.y;
+        const img = (doc as unknown as { openImage(src: Buffer): { width: number; height: number } }).openImage(logo);
+        const logoHeight = (logoWidth / img.width) * img.height;
+        doc.image(logo, (doc.page.width - logoWidth) / 2, startY, { width: logoWidth });
+        doc.y = startY + logoHeight + 10;
+        logoRendered = true;
       } catch {
         // Not a decodable image (e.g. a .svg logo pdfkit can't render) --
         // fall through to the plain text header below instead of failing
@@ -121,7 +126,9 @@ export function buildOrderReceiptPdf(
       }
     }
 
-    doc.fontSize(14).font("Helvetica-Bold").fillColor("#000").text(siteName, { align: "center" });
+    if (!logoRendered) {
+      doc.fontSize(14).font("Helvetica-Bold").fillColor("#000").text(siteName, { align: "center" });
+    }
     doc.fontSize(10).font("Helvetica").fillColor("#888").text("Receipt", { align: "center" });
     doc.moveDown(1);
 
@@ -269,7 +276,7 @@ export function buildOrderReceiptPdf(
  */
 export function buildPlainOrderReceiptPdf(
   siteName: string,
-  order: Pick<ReceiptOrder, "orderNumber" | "createdAt" | "paymentMethod" | "currency" | "subtotal" | "tax" | "shipping" | "total">,
+  order: Pick<ReceiptOrder, "orderNumber" | "createdAt" | "paymentMethod" | "mpesaReceiptNumber" | "cardReference" | "currency" | "subtotal" | "tax" | "shipping" | "total">,
   lineItems: ReceiptLineItem[],
   logo?: Buffer | null,
 ): Promise<Buffer> {
@@ -293,17 +300,24 @@ export function buildPlainOrderReceiptPdf(
       doc.x = doc.page.margins.left;
     }
 
+    let logoRendered = false;
     if (logo) {
       try {
         const logoWidth = 56;
-        doc.image(logo, (doc.page.width - logoWidth) / 2, doc.y, { width: logoWidth });
-        doc.moveDown(3.5);
+        const startY = doc.y;
+        const img = (doc as unknown as { openImage(src: Buffer): { width: number; height: number } }).openImage(logo);
+        const logoHeight = (logoWidth / img.width) * img.height;
+        doc.image(logo, (doc.page.width - logoWidth) / 2, startY, { width: logoWidth });
+        doc.y = startY + logoHeight + 10;
+        logoRendered = true;
       } catch {
         // Logo is cosmetic -- never fail the PDF over it.
       }
     }
 
-    doc.fontSize(14).font("Helvetica-Bold").fillColor("#000").text(siteName, { align: "center" });
+    if (!logoRendered) {
+      doc.fontSize(14).font("Helvetica-Bold").fillColor("#000").text(siteName, { align: "center" });
+    }
     doc.fontSize(10).font("Helvetica").fillColor("#888").text("Receipt", { align: "center" });
     doc.moveDown(1);
 
@@ -313,6 +327,8 @@ export function buildPlainOrderReceiptPdf(
     if (order.paymentMethod) {
       doc.text(`Payment: ${order.paymentMethod === "mpesa" ? "M-Pesa" : order.paymentMethod === "card" ? "Card" : order.paymentMethod}`);
     }
+    if (order.paymentMethod === "mpesa" && order.mpesaReceiptNumber) doc.text(`M-Pesa code: ${order.mpesaReceiptNumber}`);
+    if (order.paymentMethod === "card" && order.cardReference) doc.text(`Card reference: ${order.cardReference}`);
     doc.moveDown(0.75);
 
     const tableContentWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;

@@ -220,6 +220,48 @@ ${methodLabel ? `<p style="margin:20px 0 0; color:#6f6f78; font-size:13px; text-
   return shell(body);
 }
 
+// On-demand resend of a receipt (admin order page's "Send Receipt" panel) --
+// distinct from renderOrderConfirmationEmailHtml above, which is only ever
+// sent once, automatically, right after payment. This drops the "Payment
+// received" badge (it may be sent well after the fact, e.g. to correct a
+// mistyped email) and adds the order date, which a resend needs but the
+// immediate confirmation doesn't. Ported from cosmetics.ke's
+// src/lib/emailTemplate.ts.
+export interface OrderReceiptEmailData extends OrderConfirmationData {
+  createdAt: string | Date;
+}
+
+export function renderOrderReceiptEmailHtml(order: OrderReceiptEmailData): string {
+  const { colors } = BRAND;
+  const foregroundHex = hslToHex(colors.foreground);
+  const primaryHex = hslToHex(colors.primary);
+  const accentTintHex = hslToHex(withLightness(colors.accent, 95));
+
+  const methodLabel = paymentMethodLabel(order.paymentMethod);
+  const receiptLine = order.mpesaReceiptNumber
+    ? `M-Pesa Receipt: <strong style="color:${foregroundHex};">${escapeHtml(order.mpesaReceiptNumber)}</strong>`
+    : order.cardReference
+      ? `Reference: <strong style="color:${foregroundHex};">${escapeHtml(order.cardReference)}</strong>`
+      : null;
+  const dateLabel = new Date(order.createdAt).toLocaleDateString("en-GB", { year: "numeric", month: "long", day: "numeric" });
+
+  const body = `
+<p style="margin:0 0 4px; color:${foregroundHex}; font-size:15px; text-align:center; font-family:${FONT};">Here is your receipt</p>
+<p style="margin:0 0 24px; color:${foregroundHex}; font-size:13px; font-weight:600; text-align:center; font-family:${FONT};">Order <strong style="color:${foregroundHex};">#${escapeHtml(order.orderNumber)}</strong> &middot; ${escapeHtml(dateLabel)}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:16px;">
+${itemRows(order.items, order.currency, foregroundHex)}
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:${accentTintHex}; border-radius:8px;" bgcolor="${accentTintHex}">
+<tr>
+<td style="padding:14px 16px; color:${primaryHex}; font-size:15px; font-weight:bold; font-family:${FONT};">Total</td>
+<td style="padding:14px 16px; color:${primaryHex}; font-size:15px; font-weight:bold; font-family:${FONT}; text-align:right;">${escapeHtml(order.currency)} ${order.total.toLocaleString()}</td>
+</tr>
+</table>
+${methodLabel ? `<p style="margin:20px 0 0; color:#6f6f78; font-size:13px; text-align:center; font-family:${FONT};">Paid via ${escapeHtml(methodLabel)}${receiptLine ? `<br>${receiptLine}` : ""}</p>` : ""}`;
+
+  return shell(body);
+}
+
 // Internal "a new order came in" alert for the store's own sales inbox --
 // distinct from renderOrderConfirmationEmailHtml above, which is addressed
 // to the customer and deliberately omits their own contact/shipping details.

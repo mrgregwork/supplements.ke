@@ -9,6 +9,9 @@ import { getAdminSessionToken, verifyAdminSession, getOrderWithItems } from "@li
 import { getRefundRequestsForOrder } from "@lib/refunds";
 import { getOrderNotes } from "@lib/orderNotes";
 import { getOrderCustomerDisplay } from "@lib/customerDisplay";
+import { getOrCreateReceiptToken } from "@lib/receiptAccess";
+import { getSiteSettings, getPublicOrigin } from "@lib/settings";
+import AdminSendReceiptModal from "@components/AdminSendReceiptModal";
 
 const sessionToken = getAdminSessionToken(Astro.request);
 const sessionData = await verifyAdminSession(sessionToken);
@@ -28,6 +31,9 @@ if (!order) {
 
 const refundRequests = await getRefundRequestsForOrder(order.id);
 const orderNotes = await getOrderNotes(order.id);
+const siteSettings = await getSiteSettings();
+const receiptToken = await getOrCreateReceiptToken(order.id, order.receiptToken);
+const receiptUrl = `${getPublicOrigin()}/receipt/${order.id}?t=${receiptToken}`;
 
 const adminEmail = sessionData?.admin?.email || "Dev Mode";
 const customer = getOrderCustomerDisplay(order);
@@ -70,12 +76,17 @@ const statusColors: Record<string, string> = {
           </p>
         </div>
         <div class="flex items-center gap-3">
-          <a
-            href={`/api/admin/orders/${order.id}/receipt-full.pdf`}
-            class="text-sm text-primary hover:underline"
-          >
-            Download PDF
-          </a>
+          <AdminSendReceiptModal
+            client:load
+            orderId={order.id}
+            orderNumber={order.orderNumber}
+            email={order.email}
+            phone={order.phone}
+            total={order.total}
+            currency={order.currency}
+            receiptUrl={receiptUrl}
+            siteName={siteSettings.siteName}
+          />
           <span class={`px-3 py-1 text-sm font-medium rounded-full ${statusColors[order.status] || statusColors.pending}`}>
             {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
           </span>

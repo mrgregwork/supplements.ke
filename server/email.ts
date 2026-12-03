@@ -1,5 +1,5 @@
 import { Resend } from "resend";
-import { renderOtpEmailHtml, renderOrderConfirmationEmailHtml, renderOrderNotificationEmailHtml, type OrderConfirmationItem, type OrderNotificationAddress } from "../src/lib/emailTemplate";
+import { renderOtpEmailHtml, renderOrderConfirmationEmailHtml, renderOrderNotificationEmailHtml, renderOrderReceiptEmailHtml, type OrderConfirmationItem, type OrderNotificationAddress } from "../src/lib/emailTemplate";
 
 // Resend's constructor throws when no API key is present. Building it at module
 // scope meant a missing RESEND_API_KEY made this whole module fail to import,
@@ -58,6 +58,33 @@ export async function sendOrderNotificationEmail(params: {
     subject: `New order - ${params.orderNumber}`,
     html: renderOrderNotificationEmailHtml(params),
     text: `New order: ${params.orderNumber}\nTotal: ${params.currency} ${params.total.toLocaleString()}\nCustomer: ${params.customerEmail}${params.customerPhone ? ` / ${params.customerPhone}` : ""}`,
+  });
+
+  if (error) {
+    throw new Error(`Resend email error: ${error.message}`);
+  }
+}
+
+// On-demand resend of a receipt from the admin order page's "Send Receipt"
+// panel -- distinct from sendOrderConfirmationEmail above, which is only
+// ever sent once, automatically, right after payment.
+export async function sendOrderReceiptEmail(params: {
+  to: string;
+  orderNumber: string;
+  currency: string;
+  total: number;
+  items: OrderConfirmationItem[];
+  paymentMethod: string | null;
+  mpesaReceiptNumber: string | null;
+  cardReference: string | null;
+  createdAt: string | Date;
+}): Promise<void> {
+  const { error } = await getResend().emails.send({
+    from: FROM_ADDRESS,
+    to: params.to,
+    subject: `Your receipt - ${params.orderNumber}`,
+    html: renderOrderReceiptEmailHtml(params),
+    text: `Here is your receipt.\n\nOrder number: ${params.orderNumber}\nTotal: ${params.currency} ${params.total.toLocaleString()}`,
   });
 
   if (error) {
