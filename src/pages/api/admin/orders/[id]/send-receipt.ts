@@ -56,6 +56,9 @@ export const POST: APIRoute = async ({ params, request }) => {
       mpesaReceiptNumber: order.mpesaReceiptNumber,
       cardReference: order.cardReference,
       createdAt: order.createdAt,
+      subtotal: order.subtotal,
+      tax: order.tax,
+      shipping: order.shipping,
     });
   } catch (err: any) {
     return new Response(JSON.stringify({ error: err.message || "Could not send the receipt email" }), {

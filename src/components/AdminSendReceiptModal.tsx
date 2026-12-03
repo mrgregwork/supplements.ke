@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 
 interface Props {
   orderId: string;
@@ -28,6 +28,7 @@ function toWhatsappPhone(raw: string): string | null {
 // one panel, ported from cosmetics.ke's own Send Receipt feature.
 export default function AdminSendReceiptModal({ orderId, orderNumber, email, phone, total, currency, receiptUrl, siteName }: Props) {
   const [open, setOpen] = useState(false);
+  const mouseDownOnBackdrop = useRef(false);
   const [receiptEmail, setReceiptEmail] = useState(email);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -79,7 +80,8 @@ export default function AdminSendReceiptModal({ orderId, orderNumber, email, pho
       {open && (
         <div
           className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
-          onClick={() => setOpen(false)}
+          onMouseDown={(e) => { mouseDownOnBackdrop.current = e.target === e.currentTarget; }}
+          onClick={(e) => { if (mouseDownOnBackdrop.current && e.target === e.currentTarget) setOpen(false); }}
         >
           <div className="bg-card border rounded-lg p-6 w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
             <h2 className="font-bold mb-1">Send receipt</h2>

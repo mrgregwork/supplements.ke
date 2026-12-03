@@ -186,6 +186,34 @@ export async function updateOrderEmail(orderId: string, email: string) {
   return order;
 }
 
+// Edits this order's own customer details (name, email, phone) -- the
+// per-order snapshot in `orders`/`shippingAddress`, never the shared
+// `customers` table, so correcting a typo here can't bleed into another
+// order placed by the same person. firstName/lastName are merged into the
+// existing shippingAddress object (if any) rather than replacing it, so
+// address1/city/etc are preserved untouched. Ported from cosmetics.ke.
+export async function updateOrderCustomer(
+  orderId: string,
+  input: { firstName: string; lastName: string; email: string; phone: string | null }
+) {
+  const [existing] = await db.select().from(orders).where(eq(orders.id, orderId));
+  if (!existing) return null;
+
+  const [order] = await db
+    .update(orders)
+    .set({
+      email: input.email,
+      phone: input.phone,
+      shippingAddress: existing.shippingAddress
+        ? { ...existing.shippingAddress, firstName: input.firstName, lastName: input.lastName }
+        : existing.shippingAddress,
+      updatedAt: new Date(),
+    })
+    .where(eq(orders.id, orderId))
+    .returning();
+  return order;
+}
+
 export async function getAllProducts() {
   return db.select().from(products).orderBy(desc(products.createdAt));
 }

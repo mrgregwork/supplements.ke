@@ -229,6 +229,9 @@ ${methodLabel ? `<p style="margin:20px 0 0; color:#6f6f78; font-size:13px; text-
 // src/lib/emailTemplate.ts.
 export interface OrderReceiptEmailData extends OrderConfirmationData {
   createdAt: string | Date;
+  subtotal: number;
+  tax: number;
+  shipping: number;
 }
 
 export function renderOrderReceiptEmailHtml(order: OrderReceiptEmailData): string {
@@ -245,6 +248,13 @@ export function renderOrderReceiptEmailHtml(order: OrderReceiptEmailData): strin
       : null;
   const dateLabel = new Date(order.createdAt).toLocaleDateString("en-GB", { year: "numeric", month: "long", day: "numeric" });
 
+  const money = (n: number) => `${escapeHtml(order.currency)} ${n.toLocaleString()}`;
+  const summaryRow = (label: string, value: string, bold = false) => `
+<tr>
+<td style="padding:${bold ? "14px" : "4px"} 16px 0; color:${bold ? primaryHex : "#6f6f78"}; font-size:${bold ? "15px" : "13px"}; font-weight:${bold ? "bold" : "normal"}; font-family:${FONT};">${label}</td>
+<td style="padding:${bold ? "14px" : "4px"} 16px 0; color:${bold ? primaryHex : "#6f6f78"}; font-size:${bold ? "15px" : "13px"}; font-weight:${bold ? "bold" : "normal"}; font-family:${FONT}; text-align:right;">${value}</td>
+</tr>`;
+
   const body = `
 <p style="margin:0 0 4px; color:${foregroundHex}; font-size:15px; text-align:center; font-family:${FONT};">Here is your receipt</p>
 <p style="margin:0 0 24px; color:${foregroundHex}; font-size:13px; font-weight:600; text-align:center; font-family:${FONT};">Order <strong style="color:${foregroundHex};">#${escapeHtml(order.orderNumber)}</strong> &middot; ${escapeHtml(dateLabel)}</p>
@@ -252,10 +262,11 @@ export function renderOrderReceiptEmailHtml(order: OrderReceiptEmailData): strin
 ${itemRows(order.items, order.currency, foregroundHex)}
 </table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:${accentTintHex}; border-radius:8px;" bgcolor="${accentTintHex}">
-<tr>
-<td style="padding:14px 16px; color:${primaryHex}; font-size:15px; font-weight:bold; font-family:${FONT};">Total</td>
-<td style="padding:14px 16px; color:${primaryHex}; font-size:15px; font-weight:bold; font-family:${FONT}; text-align:right;">${escapeHtml(order.currency)} ${order.total.toLocaleString()}</td>
-</tr>
+${summaryRow("Subtotal", money(order.subtotal))}
+${summaryRow("Delivery", order.shipping > 0 ? money(order.shipping) : "Free")}
+${order.tax > 0 ? summaryRow("Tax", money(order.tax)) : ""}
+${summaryRow("Total", money(order.total), true)}
+<tr><td colspan="2" style="height:14px; line-height:14px; font-size:0;">&nbsp;</td></tr>
 </table>
 ${methodLabel ? `<p style="margin:20px 0 0; color:#6f6f78; font-size:13px; text-align:center; font-family:${FONT};">Paid via ${escapeHtml(methodLabel)}${receiptLine ? `<br>${receiptLine}` : ""}</p>` : ""}`;
 

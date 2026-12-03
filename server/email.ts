@@ -78,6 +78,9 @@ export async function sendOrderReceiptEmail(params: {
   mpesaReceiptNumber: string | null;
   cardReference: string | null;
   createdAt: string | Date;
+  subtotal: number;
+  tax: number;
+  shipping: number;
 }): Promise<void> {
   const { error } = await getResend().emails.send({
     from: FROM_ADDRESS,

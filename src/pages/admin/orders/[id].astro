@@ -12,6 +12,7 @@ import { getOrderCustomerDisplay } from "@lib/customerDisplay";
 import { getOrCreateReceiptToken } from "@lib/receiptAccess";
 import { getSiteSettings, getPublicOrigin } from "@lib/settings";
 import AdminSendReceiptModal from "@components/AdminSendReceiptModal";
+import AdminEditCustomerModal from "@components/AdminEditCustomerModal";
 
 const sessionToken = getAdminSessionToken(Astro.request);
 const sessionData = await verifyAdminSession(sessionToken);
@@ -37,6 +38,12 @@ const receiptUrl = `${getPublicOrigin()}/receipt/${order.id}?t=${receiptToken}`;
 
 const adminEmail = sessionData?.admin?.email || "Dev Mode";
 const customer = getOrderCustomerDisplay(order);
+// COD orders already surface the shipping name as customer.primary (see
+// getOrderCustomerDisplay) -- only show this separately for a normal order,
+// so the name isn't rendered twice for COD.
+const shippingName = order.shippingAddress
+  ? [order.shippingAddress.firstName, order.shippingAddress.lastName].filter(Boolean).join(" ").trim()
+  : "";
 
 const statusColors: Record<string, string> = {
   pending: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400",
@@ -202,7 +209,21 @@ const statusColors: Record<string, string> = {
           />
 
           <div class="bg-card border rounded-lg p-4">
-            <h3 class="font-semibold mb-2">Customer</h3>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-semibold">Customer</h3>
+              <AdminEditCustomerModal
+                client:load
+                orderId={order.id}
+                orderNumber={order.orderNumber}
+                firstName={order.shippingAddress?.firstName || ""}
+                lastName={order.shippingAddress?.lastName || ""}
+                email={order.email}
+                phone={order.phone || ""}
+              />
+            </div>
+            {shippingName && shippingName !== customer.primary && (
+              <p class="text-sm font-medium">{shippingName}</p>
+            )}
             <p class="text-sm">{customer.primary}</p>
             {customer.secondary && <p class="text-sm text-muted-foreground">{customer.secondary}</p>}
           </div>
