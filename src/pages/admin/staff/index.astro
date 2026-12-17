@@ -77,8 +77,14 @@ const admins = await getAllAdminUsers();
       </div>
 
       <div class="bg-card border rounded-lg overflow-hidden">
-        <table class="w-full">
-          <thead>
+        <!-- Scrolls horizontally within its own card on narrow screens,
+             same fix as the order-items table (see commit history) --
+             overflow-hidden on the outer card alone clipped the Actions
+             column clean off on mobile instead of letting it scroll into
+             view. -->
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[480px]">
+            <thead>
             <tr class="border-b bg-muted/50">
               <th class="text-left py-3 px-4 font-medium">Name</th>
               <th class="text-left py-3 px-4 font-medium">Email</th>
@@ -117,6 +123,7 @@ const admins = await getAllAdminUsers();
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </main>
   </div>
