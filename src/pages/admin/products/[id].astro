@@ -58,7 +58,7 @@ const canDelete = adminRole !== "staff" || (!!product && (product as any).create
         {isNew ? "Add New Product" : `Edit: ${product?.name}`}
       </h2>
       
-      <div class="w-full max-w-3xl">
+      <div class="w-full max-w-6xl">
         <AdminProductForm
           client:load
           product={product}
